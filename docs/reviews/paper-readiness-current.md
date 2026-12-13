@@ -12,12 +12,17 @@ place real orders, and the active Rotation research strategy remains
 
 ## Verified VDS state
 
-- The VDS runs application revision `38ae6a2593ef8a45ad80b9b2231e25c6b0bf94ba`.
-  The current repository `main` was `6dedad70042f1cc1c205d894d55a343666045b18`;
-  the changes in this review are newer and not yet deployed.
-- The single paper container was running and healthy, with zero restarts.
-  `paper health` passed at checkpoint 1200 with current data and successful
+- The VDS and repository `main` run revision
+  `1b3564a98a200659e2f043380f9a8d85ba88a5bf`.
+- CI and Security passed for that revision, and the manual paper deployment
+  workflow completed successfully.
+- The single paper container was recreated from the pinned image and returned
+  healthy with zero restarts. Startup logs confirm recovery from durable state.
+  `paper health` passed at checkpoint 1201 with current data and successful
   reconciliation.
+- The running container has `CapDrop=["ALL"]`,
+  `no-new-privileges=true`, 512 MiB memory and one CPU limit. Metrics remain
+  bound to host loopback.
 - The service uses public market data only. Telegram is disabled, no exchange
   private credentials are configured, and metrics bind to host loopback.
 - UFW allows inbound SSH only. The backup timer is enabled.
@@ -42,21 +47,16 @@ place real orders, and the active Rotation research strategy remains
   and container build. GitHub Actions use pinned Node 24 releases and full
   commit SHAs.
 
-## Remaining release and operations gates
+## Remaining operations gates
 
-1. Run CI and Security for this revision, then deploy the exact SHA using the
-   manual paper deployment workflow. The live VDS has not received these code
-   or Compose changes yet.
-2. Verify the deployed container's `CapDrop` and `no-new-privileges` settings,
-   then recheck paper health and perform a restart/recovery check on the VDS.
-3. Configure and test an independently hosted monitor and an alert destination.
+1. Configure and test an independently hosted monitor and an alert destination.
    The Prometheus scrape and alert rule files in the repository are not active
    monitoring until an external Prometheus/Alertmanager and delivery route are
    configured.
-4. Measure end-to-end checkpoint and recovery time on the target VDS. The
+2. Measure end-to-end checkpoint and recovery time on the target VDS. The
    10,000-candle fail-closed session limit bounds growth, but development
    component timings are not a VDS recovery SLA.
-5. Decide whether the observed roughly 12-hour backup freshness is sufficient
+3. Decide whether the observed roughly 12-hour backup freshness is sufficient
    for paper operations, or set a shorter backup interval and measure it again.
 
 Until these gates pass, describe the deployment as a healthy paper service
