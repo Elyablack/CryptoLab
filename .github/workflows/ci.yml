@@ -16,8 +16,8 @@ jobs:
       matrix:
         python-version: ["3.12", "3.13"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
           cache: pip
@@ -33,16 +33,19 @@ jobs:
       - name: Smoke-test all CLI commands
         run: |
           cryptolab --help
-          for command in collect quality analyze signals backtest research; do
+          for command in collect quality analyze signals backtest research optimize signals-research paper; do
             cryptolab "$command" --help
+          done
+          for command in run run-once status pause resume integrity health backup verify-backup restore; do
+            cryptolab paper "$command" --help
           done
 
   package:
     name: Build and install distributions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
@@ -55,21 +58,38 @@ jobs:
           python -m venv /tmp/cryptolab-wheel-test
           /tmp/cryptolab-wheel-test/bin/python -m pip install dist/cryptolab-*.whl
           /tmp/cryptolab-wheel-test/bin/cryptolab --help
-          for command in collect quality analyze signals backtest research; do
+          for command in collect quality analyze signals backtest research optimize signals-research paper; do
             /tmp/cryptolab-wheel-test/bin/cryptolab "$command" --help
           done
-      - uses: actions/upload-artifact@v4
+          for command in run run-once status pause resume integrity health backup verify-backup restore; do
+            /tmp/cryptolab-wheel-test/bin/cryptolab paper "$command" --help
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
           name: cryptolab-distributions
           path: dist/*
           if-no-files-found: error
 
+  container-smoke:
+    name: Build and smoke-test paper container
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Validate Compose and build container
+        run: |
+          docker compose config --quiet
+          docker build --pull -t cryptolab-paper:ci .
+      - name: Smoke-test installed paper CLI
+        run: |
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges:true cryptolab-paper:ci --help
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges:true cryptolab-paper:ci paper --help
+
   static-checks:
     name: Static repository checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Install Ruff

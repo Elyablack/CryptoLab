@@ -155,9 +155,11 @@ durable candle sets so checkpoint/recovery work cannot grow without bound.
 
 The public clients use explicit timeouts and at most three attempts by default.
 Timeouts, transport failures, HTTP 429, and HTTP 5xx use bounded exponential
-backoff with additive jitter. `Retry-After` is a minimum delay. Bybit API code
-`10006` is treated as a rate limit. Binance HTTP 418 stops immediately to avoid
-extending an IP restriction. Other HTTP 4xx responses fail immediately.
+backoff with additive jitter. `Retry-After` is a minimum delay up to the
+configured retry maximum; an excessive or non-finite server delay fails without
+retrying early. Bybit API code `10006` is treated as a rate limit. Binance HTTP
+418 stops immediately to avoid extending an IP restriction. Other HTTP 4xx
+responses fail immediately.
 
 `collect` verifies the requested range against SQLite before returning success.
 An empty or partial response cannot produce exit code 0 while candles are
@@ -219,7 +221,9 @@ Opening a legacy Binance-only database performs a transactional migration. The
 new table is populated and row counts are verified before commit. The original
 table is retained as `candles_legacy_v1_backup`; it is not deleted
 automatically. Existing v2 databases with `user_version=0` are adopted only
-after their required columns are verified.
+after required columns, declared types, `NOT NULL` constraints, and the complete
+composite primary key are verified. Unsupported schemas remain unchanged and
+fail closed.
 
 Back up before upgrades:
 

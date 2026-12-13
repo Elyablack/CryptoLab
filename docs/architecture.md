@@ -232,7 +232,8 @@ does not guess or fill the missing prefix.
 
 The default policy permits three total attempts. Delay is capped exponential
 backoff plus additive jitter. Server `Retry-After` and Bybit reset timestamps
-are lower bounds.
+are lower bounds up to the configured maximum; a non-finite or excessive
+server delay fails without retrying early.
 
 | Condition | Behavior |
 |---|---|
@@ -327,9 +328,10 @@ stdout is stable for research use, while diagnostics use standard `logging` on
 stderr. `--verbose` enables tracebacks at command boundaries.
 
 The optional paper runtime has one Docker Compose service with one SQLite
-writer, persistent data/backup mounts, a read-only non-root container,
-loopback-only metrics, bounded logs/resources, SIGTERM shutdown, strict
-checkpoint-progress health, and a 10,000-candle fail-closed session limit.
+writer, persistent data/backup mounts, a read-only non-root container with all
+Linux capabilities dropped and privilege escalation disabled, loopback-only
+metrics, bounded logs/resources, SIGTERM shutdown, strict checkpoint-progress
+health, and a 10,000-candle fail-closed session limit.
 The image uses a digest-pinned Python base and constrained wheelhouse. GitHub
 Actions verifies Python 3.12/3.13, tests, package installation, CLI, static
 checks, dependency audit, and secret scanning.
@@ -352,7 +354,8 @@ current implementation authenticates or communicates with a trading endpoint.
 - no automatic exchange listing-date discovery;
 - no historical conflict auto-resolution;
 - no multi-writer SQLite coordination;
-- no scheduler or monitoring service;
+- no built-in scheduler or external monitoring service; the deployment runbook
+  requires an independently running Prometheus/Alertmanager and alert route;
 - machine-readable research output is available for optimization and signal
   event-study reports;
 - no authenticated paper/testnet/live venue adapter or durable external-venue

@@ -142,6 +142,21 @@ def make_trader(
     )
 
 
+def test_status_does_not_persist_a_new_reconciliation_revision(
+    tmp_path: Path,
+) -> None:
+    clock = Clock(4 * HOUR)
+    trader = make_trader(tmp_path, clock, FakePortfolioMarket(clock))
+    trader.run_once()
+    before = trader.repository.load_portfolio_session("rotation-paper")
+
+    status = trader.status()
+
+    after = trader.repository.load_portfolio_session("rotation-paper")
+    assert status.reconciled is True
+    assert after.revision == before.revision
+
+
 def test_aligned_sets_buy_btc_and_restore_exact_shared_portfolio(
     tmp_path: Path,
 ) -> None:

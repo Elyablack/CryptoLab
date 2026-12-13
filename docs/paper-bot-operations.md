@@ -69,6 +69,9 @@ enabled. Metrics are available only through host loopback:
 curl --fail http://127.0.0.1:9108/metrics
 ```
 
+The container drops all Linux capabilities and disables privilege escalation.
+Keep these controls when overriding the Compose file.
+
 To integrate the existing monitoring stack, merge the job from
 `deploy/prometheus-paper.yml` and load
 `deploy/prometheus-paper-alerts.yml`. Do not expose port 9108 publicly. Merely

@@ -68,6 +68,39 @@ def test_retry_after_is_respected_for_http_429() -> None:
     assert delays == [2.0]
 
 
+@pytest.mark.parametrize("retry_after", ["3600", "inf", "nan"])
+def test_excessive_retry_after_fails_without_early_retry(
+    retry_after: str,
+) -> None:
+    attempts = 0
+    delays: list[float] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        return httpx.Response(
+            429,
+            headers={"Retry-After": retry_after},
+            request=request,
+        )
+
+    client = BinanceSpotClient(
+        transport=httpx.MockTransport(handler),
+        retry_policy=_policy(),
+        sleep=delays.append,
+        jitter=lambda: 0,
+    )
+
+    with pytest.raises(
+        RetryExhaustedError,
+        match="Retry-After exceeds configured maximum",
+    ):
+        client.get_klines("BTCUSDT", "1h", 1)
+
+    assert attempts == 1
+    assert delays == []
+
+
 def test_timeout_retry_exhaustion_is_clear_and_bounded() -> None:
     attempts = 0
     delays: list[float] = []

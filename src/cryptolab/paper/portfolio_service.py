@@ -362,7 +362,7 @@ class MultiSymbolPaperTrader:
 
     def status(self) -> MultiSymbolPaperSessionStatus:
         self.start(create_if_missing=False)
-        report = self.reconcile(persist=True)
+        report = self.reconcile(persist=False)
         return self._status(report)
 
     def check_integrity(self) -> MultiSymbolPaperSessionStatus:

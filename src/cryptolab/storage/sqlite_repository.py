@@ -61,6 +61,74 @@ REQUIRED_CANDLE_COLUMNS = {
 }
 
 
+def _validate_current_candle_schema(connection: sqlite3.Connection) -> None:
+    """Reject malformed current-looking tables before adopting their version."""
+    rows = connection.execute("PRAGMA table_info(candles)").fetchall()
+    columns = {str(row[1]): row for row in rows}
+    missing_columns = REQUIRED_CANDLE_COLUMNS - columns.keys()
+    if missing_columns:
+        raise RuntimeError(
+            "Unsupported candles schema; missing columns: "
+            + ", ".join(sorted(missing_columns))
+        )
+
+    expected_types = {
+        "exchange": "TEXT",
+        "market_type": "TEXT",
+        "symbol": "TEXT",
+        "interval": "TEXT",
+        "open_time": "INTEGER",
+        "open": "TEXT",
+        "high": "TEXT",
+        "low": "TEXT",
+        "close": "TEXT",
+        "volume": "TEXT",
+        "close_time": "INTEGER",
+        "quote_volume": "TEXT",
+        "number_of_trades": "INTEGER",
+        "taker_buy_base_volume": "TEXT",
+        "taker_buy_quote_volume": "TEXT",
+    }
+    for name, expected_type in expected_types.items():
+        actual_type = str(columns[name][2]).upper()
+        if actual_type != expected_type:
+            raise RuntimeError(
+                f"Unsupported candles schema; column {name} has type "
+                f"{actual_type or '<empty>'}, expected {expected_type}"
+            )
+
+    nullable_columns = {
+        "number_of_trades",
+        "taker_buy_base_volume",
+        "taker_buy_quote_volume",
+    }
+    for name, row in columns.items():
+        if name in REQUIRED_CANDLE_COLUMNS and name not in nullable_columns:
+            if int(row[3]) != 1:
+                raise RuntimeError(
+                    f"Unsupported candles schema; column {name} must be NOT NULL"
+                )
+
+    expected_primary_key = (
+        "exchange",
+        "market_type",
+        "symbol",
+        "interval",
+        "open_time",
+    )
+    actual_primary_key = tuple(
+        name
+        for _, name in sorted(
+            (int(row[5]), name) for name, row in columns.items() if int(row[5])
+        )
+    )
+    if actual_primary_key != expected_primary_key:
+        raise RuntimeError(
+            "Unsupported candles schema; primary key must be "
+            "(exchange, market_type, symbol, interval, open_time)"
+        )
+
+
 @dataclass(frozen=True)
 class CandleConflict:
     """An incoming historical candle differs from the retained DB row."""
@@ -115,12 +183,7 @@ class SQLiteRepository:
             }
             identity_columns = {"exchange", "market_type"}
             if identity_columns <= columns:
-                missing_columns = REQUIRED_CANDLE_COLUMNS - columns
-                if missing_columns:
-                    raise RuntimeError(
-                        "Unsupported candles schema; missing columns: "
-                        + ", ".join(sorted(missing_columns))
-                    )
+                _validate_current_candle_schema(connection)
                 connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
                 return
             if identity_columns & columns:

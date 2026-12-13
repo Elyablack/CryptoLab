@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import random
 import time
 from collections.abc import Callable, Mapping
@@ -55,7 +56,7 @@ class RetryPolicy:
             ("maximum_delay_seconds", self.maximum_delay_seconds),
             ("jitter_fraction", self.jitter_fraction),
         ):
-            if value < 0:
+            if not math.isfinite(value) or value < 0:
                 raise ValueError(f"{name} must be non-negative")
         if self.maximum_delay_seconds < self.base_delay_seconds:
             raise ValueError(
@@ -115,7 +116,9 @@ def get_public_json(
                     policy=retry_policy,
                     sleep=sleep,
                     jitter=jitter,
-                    minimum_delay=_retry_after_seconds(response, exchange),
+                    minimum_delay=_bounded_retry_after(
+                        response, exchange, retry_policy
+                    ),
                 )
                 continue
 
@@ -142,7 +145,9 @@ def get_public_json(
                     policy=retry_policy,
                     sleep=sleep,
                     jitter=jitter,
-                    minimum_delay=_retry_after_seconds(response, exchange),
+                    minimum_delay=_bounded_retry_after(
+                        response, exchange, retry_policy
+                    ),
                 )
                 continue
 
@@ -169,7 +174,10 @@ def _wait_before_retry(
     random_value = jitter()
     if not 0 <= random_value <= 1:
         raise ValueError("jitter callback must return a value between 0 and 1")
-    delay += delay * policy.jitter_fraction * random_value
+    delay = min(
+        policy.maximum_delay_seconds,
+        delay + delay * policy.jitter_fraction * random_value,
+    )
     LOGGER.warning(
         "%s public API retry after %s (attempt %d/%d, delay %.3fs)",
         exchange,
@@ -188,7 +196,8 @@ def _retry_after_seconds(
     retry_after = response.headers.get("Retry-After")
     if retry_after:
         try:
-            return max(0.0, float(retry_after))
+            seconds = float(retry_after)
+            return max(0.0, seconds) if math.isfinite(seconds) else math.inf
         except ValueError:
             try:
                 retry_at = parsedate_to_datetime(retry_after)
@@ -211,11 +220,28 @@ def _retry_after_seconds(
             try:
                 reset = int(reset_milliseconds) / 1000
                 return max(0.0, reset - time.time())
-            except ValueError:
+            except (OverflowError, ValueError):
                 LOGGER.warning(
                     "Bybit returned an invalid rate-limit reset timestamp"
                 )
+                return math.inf
     return None
+
+
+def _bounded_retry_after(
+    response: httpx.Response,
+    exchange: str,
+    policy: RetryPolicy,
+) -> float | None:
+    minimum_delay = _retry_after_seconds(response, exchange)
+    if minimum_delay is not None and (
+        not math.isfinite(minimum_delay)
+        or minimum_delay > policy.maximum_delay_seconds
+    ):
+        raise RetryExhaustedError(
+            f"{exchange} Retry-After exceeds configured maximum delay"
+        )
+    return minimum_delay
 
 
 def _integer_response_code(payload: object) -> int | None:

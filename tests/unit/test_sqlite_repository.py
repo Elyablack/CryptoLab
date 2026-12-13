@@ -305,6 +305,49 @@ def test_current_unversioned_schema_is_adopted_without_data_loss(
     assert repository.get_candles("BTCUSDT", "1h") == [FIRST_CANDLE]
 
 
+def test_current_looking_schema_with_wrong_primary_key_is_not_adopted(
+    repository: SQLiteRepository,
+    database_path: Path,
+) -> None:
+    repository.save_candles("BTCUSDT", "1h", [FIRST_CANDLE])
+    with sqlite3.connect(database_path) as connection:
+        connection.execute("ALTER TABLE candles RENAME TO valid_candles")
+        connection.execute(
+            """
+            CREATE TABLE candles (
+                exchange TEXT NOT NULL,
+                market_type TEXT NOT NULL,
+                symbol TEXT NOT NULL,
+                interval TEXT NOT NULL,
+                open_time INTEGER NOT NULL,
+                open TEXT NOT NULL,
+                high TEXT NOT NULL,
+                low TEXT NOT NULL,
+                close TEXT NOT NULL,
+                volume TEXT NOT NULL,
+                close_time INTEGER NOT NULL,
+                quote_volume TEXT NOT NULL,
+                number_of_trades INTEGER,
+                taker_buy_base_volume TEXT,
+                taker_buy_quote_volume TEXT,
+                PRIMARY KEY (open_time)
+            )
+            """
+        )
+        connection.execute(
+            "INSERT INTO candles SELECT * FROM valid_candles"
+        )
+        connection.execute("DROP TABLE valid_candles")
+        connection.execute("PRAGMA user_version = 0")
+
+    with pytest.raises(RuntimeError, match="primary key must be"):
+        repository.init_schema()
+
+    with sqlite3.connect(database_path) as connection:
+        assert connection.execute("PRAGMA user_version").fetchone()[0] == 0
+    assert repository.get_candles("BTCUSDT", "1h") == [FIRST_CANDLE]
+
+
 def test_newer_schema_version_fails_without_changing_rows(
     repository: SQLiteRepository,
     database_path: Path,
