@@ -28,11 +28,12 @@ place real orders, and the active Rotation research strategy remains
   No exchange private credentials are configured, and metrics bind to host
   loopback.
 - UFW allows inbound SSH only. The backup timer is enabled.
-- The backup timer runs every two hours with persistent catch-up. At the latest
-  check (2026-12-14 07:46 UTC), the backup completed successfully; there were
-  exactly two local snapshot sets and two encrypted offsite archives on `admin`.
-  Both database backups passed structural verification. The latest paper
-  checkpoint matched live progress (zero observed checkpoint lag).
+- The backup timer runs every two hours with persistent catch-up. A fresh
+  backup completed at 2026-12-14 08:07:35 UTC; exactly two local snapshot sets
+  and two encrypted offsite archives were retained on `admin`. Both database
+  backups passed structural verification. Read-only health checks against the
+  latest snapshot and live session both reported checkpoint 1217 and zero
+  observed checkpoint lag.
 - A timed offsite recovery drill on the VDS took 40.7 seconds from fetching the
   latest encrypted archive through reaching healthy current paper progress.
   The restored state and market databases passed integrity checks; an isolated
@@ -56,11 +57,12 @@ place real orders, and the active Rotation research strategy remains
 
 ## Monitoring and remaining operations gates
 
-1. A credential-free GitHub Actions workflow is prepared to probe public SSH
-   endpoint and Telegram API reachability every 15 minutes. Its notification
-   route still needs an intentional failure test and confirmation in the
-   mailbox. Scheduled GitHub workflows can be delayed; this is a basic external
-   endpoint check, not an uptime SLA.
+1. A credential-free GitHub Actions workflow is published and enabled to probe
+   public SSH endpoint and Telegram API reachability every 15 minutes. CI and
+   Security passed for the workflow commit. Its first scheduled run and
+   notification route still need verification, including an intentional
+   failure and confirmation in the mailbox. Scheduled GitHub workflows can be
+   delayed; this is a basic external endpoint check, not an uptime SLA.
 2. The workflow does not yet inspect the paper process or checkpoint. A
    restricted read-only SSH monitor identity and key would be needed for that;
    provisioning and storing that key in GitHub was rejected by the automated
