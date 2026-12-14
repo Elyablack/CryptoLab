@@ -1,0 +1,68 @@
+name: External paper monitor
+
+on:
+  schedule:
+    # Avoid the start of each hour, when GitHub documents higher schedule load.
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      alert_route_test:
+        description: Intentionally fail once to verify GitHub email notifications
+        required: false
+        default: false
+        type: boolean
+
+permissions: {}
+
+concurrency:
+  group: external-paper-monitor
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: paper-production
+    timeout-minutes: 3
+    steps:
+      - name: Test alert route on request
+        if: inputs.alert_route_test == true
+        run: |
+          echo "Intentional failure to test GitHub Actions notification delivery."
+          exit 1
+
+      - name: Check VDS SSH and Telegram API reachability
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import socket
+          from urllib.error import HTTPError, URLError
+          from urllib.request import urlopen
+
+          host = "157.228.87.121"
+
+          with socket.create_connection((host, 22), timeout=10) as stream:
+              stream.settimeout(5)
+              banner = stream.recv(256)
+          if not banner.startswith(b"SSH-"):
+              raise SystemExit("VDS port 22 did not return an SSH banner")
+          print("VDS_SSH_ENDPOINT=available")
+
+          try:
+              with urlopen("https://api.telegram.org", timeout=10) as response:
+                  telegram_status = response.status
+          except HTTPError as error:
+              # A 4xx at the API root still proves that Telegram's HTTPS API
+              # endpoint answered. A 5xx or transport failure is unavailable.
+              telegram_status = error.code
+          except (TimeoutError, URLError, OSError) as error:
+              raise SystemExit(
+                  "Telegram API endpoint unavailable: " + type(error).__name__
+              ) from None
+
+          if telegram_status >= 500:
+              raise SystemExit(
+                  f"Telegram API endpoint returned HTTP {telegram_status}"
+              )
+          print(f"TELEGRAM_API_ENDPOINT=available http_status={telegram_status}")
+          PY

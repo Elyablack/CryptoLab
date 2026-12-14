@@ -1,6 +1,6 @@
 # CryptoLab paper readiness
 
-Review date: 2026-12-13  
+Review date: 2026-12-14
 Scope: research and public-data paper simulation only. The repository does not
 permit live trading.
 
@@ -23,15 +23,22 @@ place real orders, and the active Rotation research strategy remains
 - The running container has `CapDrop=["ALL"]`,
   `no-new-privileges=true`, 512 MiB memory and one CPU limit. Metrics remain
   bound to host loopback.
-- The service uses public market data only. Telegram is disabled, no exchange
-  private credentials are configured, and metrics bind to host loopback.
+- The service uses public market data only. Telegram notifications are enabled
+  for the configured chat; Telegram API accepted startup and recovery events.
+  No exchange private credentials are configured, and metrics bind to host
+  loopback.
 - UFW allows inbound SSH only. The backup timer is enabled.
-- The VDS has two local SQLite snapshot sets and two encrypted offsite archives.
-  The latest archive was restored to separate paths on both the workstation and
-  VDS. Structural verification and deep paper reconciliation passed.
-- The restored archive was about 12 hours behind the live session at the time
-  of the drill. Its health check correctly rejected stale progress. Treat this
-  as the measured backup recovery-point gap, not as zero data loss.
+- The backup timer runs every two hours with persistent catch-up. At the latest
+  check (2026-12-14 07:46 UTC), the backup completed successfully; there were
+  exactly two local snapshot sets and two encrypted offsite archives on `admin`.
+  Both database backups passed structural verification. The latest paper
+  checkpoint matched live progress (zero observed checkpoint lag).
+- A timed offsite recovery drill on the VDS took 40.7 seconds from fetching the
+  latest encrypted archive through reaching healthy current paper progress.
+  The restored state and market databases passed integrity checks; an isolated
+  run backfilled five candle sets and reached the live checkpoint with zero
+  fills. The production container and databases were not changed. This is one
+  measured drill, not an SLA.
 
 ## Changes prepared in this revision
 
@@ -47,17 +54,22 @@ place real orders, and the active Rotation research strategy remains
   and container build. GitHub Actions use pinned Node 24 releases and full
   commit SHAs.
 
-## Remaining operations gates
+## Monitoring and remaining operations gates
 
-1. Configure and test an independently hosted monitor and an alert destination.
-   The Prometheus scrape and alert rule files in the repository are not active
-   monitoring until an external Prometheus/Alertmanager and delivery route are
-   configured.
-2. Measure end-to-end checkpoint and recovery time on the target VDS. The
-   10,000-candle fail-closed session limit bounds growth, but development
-   component timings are not a VDS recovery SLA.
-3. Decide whether the observed roughly 12-hour backup freshness is sufficient
-   for paper operations, or set a shorter backup interval and measure it again.
+1. A credential-free GitHub Actions workflow is prepared to probe public SSH
+   endpoint and Telegram API reachability every 15 minutes. Its notification
+   route still needs an intentional failure test and confirmation in the
+   mailbox. Scheduled GitHub workflows can be delayed; this is a basic external
+   endpoint check, not an uptime SLA.
+2. The workflow does not yet inspect the paper process or checkpoint. A
+   restricted read-only SSH monitor identity and key would be needed for that;
+   provisioning and storing that key in GitHub was rejected by the automated
+   approval review. No such access was added.
+3. Backup freshness was re-evaluated at the latest successful run: checkpoint
+   lag was zero and retention counts were two local plus two offsite. This is a
+   point-in-time measurement; continue checking the latest archive timestamp
+   against live checkpoint and the chosen two-hour schedule.
 
-Until these gates pass, describe the deployment as a healthy paper service
-with an unconfigured external alert route, not as fully independent operation.
+Until notification delivery and application-level external checking are
+verified, describe the deployment as a healthy paper service with partial
+external monitoring, not as fully independent operation.
