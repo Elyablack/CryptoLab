@@ -57,12 +57,13 @@ place real orders, and the active Rotation research strategy remains
 
 ## Monitoring and remaining operations gates
 
-1. A credential-free GitHub Actions workflow is published and enabled to probe
-   public SSH endpoint and Telegram API reachability every 15 minutes. CI and
-   Security passed for the workflow commit. Its first scheduled run and
-   notification route still need verification, including an intentional
-   failure and confirmation in the mailbox. Scheduled GitHub workflows can be
-   delayed; this is a basic external endpoint check, not an uptime SLA.
+1. A credential-free GitHub Actions workflow probes the public SSH endpoint
+   and Telegram API. The intentional [failure test](https://github.com/Elyablack/CryptoLab/actions/runs/49590912086)
+   delivered an email to the connected Gmail inbox on 2026-12-15 at 16:34 UTC.
+   The scheduled run at 04:57 UTC passed both probes. Only one scheduled run
+   was observed before the cron minutes were refreshed on 2026-12-15. The next
+   scheduled run still needs verification. GitHub can delay or drop scheduled
+   events, so the 15-minute cadence is not yet demonstrated and is not an SLA.
 2. The workflow does not yet inspect the paper process or checkpoint. A
    restricted read-only SSH monitor identity and key would be needed for that;
    provisioning and storing that key in GitHub was rejected by the automated
