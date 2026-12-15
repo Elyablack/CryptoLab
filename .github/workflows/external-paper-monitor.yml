@@ -3,7 +3,7 @@ name: External paper monitor
 on:
   schedule:
     # Avoid the start of each hour, when GitHub documents higher schedule load.
-    - cron: "7,22,37,52 * * * *"
+    - cron: "9,24,39,54 * * * *"
   workflow_dispatch:
     inputs:
       alert_route_test:
